@@ -1,7 +1,7 @@
-#include <Arduino.h>
-#include <stdint.h>
-
 #pragma once
+
+#include <Arduino.h>
+
 
 class IF_GribeArm
 {
