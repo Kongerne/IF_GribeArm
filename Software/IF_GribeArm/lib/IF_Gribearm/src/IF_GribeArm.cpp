@@ -22,15 +22,15 @@ constexpr uint8_t  STBY_arm = PE6;
 //Konfigurering af pins til klo
 constexpr uint8_t  EN_H_A_K = PA1;
 constexpr uint8_t  EN_H_B_K = PA2;
-constexpr uint8_t  AIN1_K = PB5;
-constexpr uint8_t  AIN2_K = PB0;
+constexpr uint8_t  AIN1_K = PE5;
+constexpr uint8_t  AIN2_K = PA0;
 constexpr uint8_t  PWMA_K = PB6;
 
 //Konfigurering af pins til motor
 constexpr uint8_t  EN_W_A_M = PA3;
 constexpr uint8_t  EN_W_B_M = PA4;
-constexpr uint8_t  BIN1_M = PE5;
-constexpr uint8_t  BIN2_M = PA0;
+constexpr uint8_t  BIN1_M = PB0;
+constexpr uint8_t  BIN2_M = PB5;
 constexpr uint8_t  PWMB_M = PB7;
 
 //limitswitch
@@ -74,13 +74,11 @@ ISR(PCINT0_vect)
 
 //Constructor
 IF_GribeArm::IF_GribeArm(){
-    //Retning pins som output
-    DDRB |= (1 << AIN2_K) | (1 << AIN1_K);
-    DDRE |= (1 << BIN1_M) | (1 << STBY_arm);
-    DDRA |= (1 << BIN2_M);
 
-    //PWM pins output
-    DDRB |= (1 << PWMA_K) | (1 << PWMB_M);
+    //Retning pins som output
+    DDRE |= (1 << AIN1_K) | (1 << STBY_arm);
+    DDRA |= (1 << AIN2_K);
+    DDRB |= (1 << BIN1_M) | (1 << BIN2_M) | (1 << PWMA_K) | (1 << PWMB_M);
 
     //Limit switch som input, samt aktivere den interne pull-up modstand
     DDRC &= ~(1 << home_lim);
@@ -93,6 +91,8 @@ IF_GribeArm::IF_GribeArm(){
     DDRA &= ~((1 << EN_H_A_K) | (1 << EN_H_B_K) | (1 << EN_W_A_M) | (1 << EN_W_B_M));
 
     //Timer 3: fast PWM 8-bit, non inverting , prescaler 8
+    PORTB |= (1 << PB7);
+    PORTD |= (1 << PD2);
     TCCR3A = (1 << COM3A1) | (1 << COM3B1) | (1 << WGM30);
     TCCR3B = (1 << WGM32) | (1 << CS31);
     OCR3A = 0;   // motorer stoppet
@@ -121,45 +121,43 @@ IF_GribeArm::IF_GribeArm(){
 void IF_GribeArm::setMotorK(int16_t speed){
     PORTE |= (1 << STBY_arm);
 
-    if (speed > 0){ //positiv bevægelse
-        PORTB |= (1 << AIN1_K); //sætter AIN1 til 1
-        PORTB &= ~(1 << AIN2_K); //sætter AIN2 til 0
+    if (speed > 0){
+        PORTE |=  (1 << AIN1_K);
+        PORTA &= ~(1 << AIN2_K);
     }
-    else if (speed < 0){ //negativ bevægelse
-        PORTB &= ~(1 << AIN1_K);
-        PORTB |= (1 << AIN2_K);
+    else if (speed < 0){
+        PORTE &= ~(1 << AIN1_K);
+        PORTA |=  (1 << AIN2_K);
         speed = -speed;
     }
-    else { //sætte de to indput til 0
-        PORTB &= ~(1 << AIN1_K);
-        PORTB &= ~(1 << AIN2_K);
+    else {
+        PORTE &= ~(1 << AIN1_K);
+        PORTA &= ~(1 << AIN2_K);
     }
 
-    if (speed > 255) speed = 255; // sætter max til 255 for både negative & positiv
-
-    OCR3A = speed; // sætter hastigheden
+    if (speed > 255) speed = 255;
+    OCR3A = speed;
 }
 
 void IF_GribeArm::setMotorM(int16_t speed){
     PORTE |= (1 << STBY_arm);
 
-    if (speed > 0){ //positiv bevægelse
-        PORTE |= (1 << BIN1_M); //sætter BIN2 til 1
-        PORTA &= ~(1 << BIN2_M); //sætter BIN2 til 0
+    if (speed > 0){
+        PORTB |=  (1 << BIN1_M);
+        PORTB &= ~(1 << BIN2_M);
     }
-    else if (speed < 0){ //negativ bevægelse
-        PORTE &= ~(1 << BIN1_M);
-        PORTA |= (1 << BIN2_M);
+    else if (speed < 0){
+        PORTB &= ~(1 << BIN1_M);
+        PORTB |=  (1 << BIN2_M);
         speed = -speed;
     }
-    else { //sætte de to indput til 0
-        PORTE &= ~(1 << BIN1_M);
-        PORTA &= ~(1 << BIN2_M);
+    else {
+        PORTB &= ~(1 << BIN1_M);
+        PORTB &= ~(1 << BIN2_M);
     }
 
-    if (speed > 255) speed = 255; // sætter max til 255 for både negative & positiv
-
-    OCR3B = speed; // sætter hastigheden
+    if (speed > 255) speed = 255;
+    OCR3B = speed;
 }
 
 int32_t IF_GribeArm::getPosM(){
@@ -250,7 +248,7 @@ bool IF_GribeArm::home(){
             armHomed = true;
         }
 
-        if (!kloHomed && home_limit_state()){ //hvis kontakt er trykket 
+        if (!kloHomed && knp_klo_state()){ //hvis kontakt er trykket 
             setMotorK(0); //nået target
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {posK = 0;}
             kloHomed = true;
