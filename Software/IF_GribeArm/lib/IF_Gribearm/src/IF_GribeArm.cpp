@@ -118,7 +118,7 @@ IF_GribeArm::IF_GribeArm(){
 
 //hjælpe funktioner
 
-void IF_GribeArm::setMotorK(int16_t speed){
+void IF_GribeArm::setMotorK(int16_t speed){//positiv åbner klo, negativ lukker 
     PORTE |= (1 << STBY_arm);
 
     if (speed > 0){
@@ -139,7 +139,7 @@ void IF_GribeArm::setMotorK(int16_t speed){
     OCR3A = speed;
 }
 
-void IF_GribeArm::setMotorM(int16_t speed){
+void IF_GribeArm::setMotorM(int16_t speed){//positiv løfter arm, negativ sætter den ned
     PORTE |= (1 << STBY_arm);
 
     if (speed > 0){
