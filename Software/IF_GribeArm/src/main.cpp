@@ -20,13 +20,42 @@ void setup() {
   //arm->setMotorM(100);          // kør armen forlæns
   //arm->setMotorK(-200); 
   
+  /*if(arm->home_K()){
+    pi.sendLog("\nKlo homed successfully.");
+    char buffer[12];
+    itoa(arm->getPosK(), buffer, 10);
+    pi.sendLog(buffer);
+  }*/
+
+  /*if(arm->home_M()){
+    pi.sendLog("\narm homed successfully.");
+    char buffer[12];
+    itoa(arm->getPosM(), buffer, 10);
+    pi.sendLog(buffer);
+  }*/
+
+  //arm->home_K();
+  //arm->home_M();
+  arm->moveToM(240, 80);
+
+  /*arm->putDownContainer();
+   char buffer[12];
+    itoa(arm->getPosM(), buffer, 10);
+    pi.sendLog(buffer);
+  arm->gripContainer();
+    itoa(arm->getPosK(), buffer, 10);
+    pi.sendLog(buffer);
+
+  arm->liftContainer();
+  arm->shakeContainer();*/
+
 
 }
 
 void loop() {
-  arm->setMotorK(-200); 
-  //pi.sendLog("hej anton\n");
-  _delay_ms(4000);
-  arm->setMotorK(200); 
-  _delay_ms(4000);
+    char buffer[12];
+    itoa(arm->getPosM(), buffer, 10);
+    pi.sendLog(buffer);
+    pi.sendLog("\n");
+    delay(200);
 }

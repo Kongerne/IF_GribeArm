@@ -8,7 +8,8 @@ class IF_GribeArm
 public:
     IF_GribeArm();
 
-    bool home();                   //kaldes i setup når bilen startes, retunere true når den er færdig
+    bool home_M();                   //kaldes i setup når bilen startes, retunere true når den er færdig
+    bool home_K();                   //kaldes i setup når bilen startes, retunere true når den er færdig
     void gripContainer();       
     void liftContainer();
     void shakeContainer();         //ruster containeren 5 gange
