@@ -34,21 +34,31 @@ void setup() {
     pi.sendLog(buffer);
   }*/
 
-  //arm->home_K();
-  //arm->home_M();
-  arm->moveToM(240, 80);
-
-  /*arm->putDownContainer();
-   char buffer[12];
-    itoa(arm->getPosM(), buffer, 10);
-    pi.sendLog(buffer);
+  arm->home_K(230);
+  pi.sendLog("KLO\n");
+  arm->home_M(80);
+  pi.sendLog("Motor\n");
+  delay(2000);
+  arm->putDownContainer();
+  pi.sendLog("Putdown\n");
+  delay(2000);
   arm->gripContainer();
-    itoa(arm->getPosK(), buffer, 10);
-    pi.sendLog(buffer);
-
-  arm->liftContainer();
-  arm->shakeContainer();*/
-
+  pi.sendLog("Grip\n");
+  delay(2000);
+  arm->liftContainer(100);
+  pi.sendLog("LIFT\n");
+  delay(2000);
+  arm->shakeContainer();
+  pi.sendLog("SHAKE\n");
+  delay(2000);
+  arm->putDownContainer();
+  pi.sendLog("Putdown\n");
+  delay(2000);
+  arm->releaseContainer(230);
+  pi.sendLog("release\n");
+  delay(2000);
+  arm->home_M(80);
+  pi.sendLog("Motor\n");
 
 }
 

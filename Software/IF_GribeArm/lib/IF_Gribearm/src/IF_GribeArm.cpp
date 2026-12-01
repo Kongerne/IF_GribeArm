@@ -9,7 +9,7 @@ constexpr uint8_t std_speed = 80;//standard hastighed for armen og klo
 constexpr uint8_t std_speed_slow = std_speed * 0.8; //80% af std_speed
 
 //kalibering
-constexpr uint8_t  nul_offset_M = 240;//motor position ved 0grader ved skraldespanden
+constexpr uint8_t  nul_offset_M = 200;//motor position ved 0grader ved skraldespanden
 constexpr uint8_t  max_offset_M = 0;//motor position ved 140grader
 
 constexpr uint8_t  open_K = 70;//encoder position hvor kloen er åben
@@ -122,6 +122,10 @@ IF_GribeArm::IF_GribeArm(){
 void IF_GribeArm::setMotorK(int16_t speed){//positiv åbner klo, negativ lukker 
     PORTE |= (1 << STBY_arm);
 
+    if (knp_klo_state()){ //hvis kontakt er trykket 
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {posK = 0;}
+    } 
+
     if (speed > 0){
         PORTE |=  (1 << AIN1_K);
         PORTA &= ~(1 << AIN2_K);
@@ -136,10 +140,7 @@ void IF_GribeArm::setMotorK(int16_t speed){//positiv åbner klo, negativ lukker
         PORTA &= ~(1 << AIN2_K);
     }
 
-    if (home_limit_state()){ //hvis kontakt er trykket 
-            setMotorM(0); //nået target
-            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {posM = 0;}
-        }
+       
 
     if (speed > 255) speed = 255;
     OCR3A = speed;
@@ -162,10 +163,10 @@ void IF_GribeArm::setMotorM(int16_t speed){//positiv løfter arm, negativ sætte
         PORTB &= ~(1 << BIN2_M);
     }
 
-    if (knp_klo_state()){ //hvis kontakt er trykket 
-            setMotorK(0); //nået target
-            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {posK = 0;}
-        }
+
+    if (home_limit_state()){ //hvis kontakt er trykket 
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {posM = 0;}
+    }
 
     if (speed > 255) speed = 255;
     OCR3B = speed;
@@ -190,14 +191,14 @@ bool IF_GribeArm::moveToM(int32_t target, int16_t speed){
     int32_t err = target - getPosM();
     if (err == 0) return true; //er allerde der
     
-    int8_t dir = (err > 0) ? -1 : 1; //retning om moteren kør forlæns eller baglæns
+    int8_t sign = (err > 0) ? 1 : -1; //retning om moteren kør forlæns eller baglæns
 
-    setMotorM(dir * speed); //sætter hastighed på motoren den rigtige vej
+    setMotorM(-sign * speed); //sætter hastighed på motoren den rigtige vej
 
     for (uint16_t t = 0; t < timeoutMs; t++)
     {
         err = target - getPosM();
-        if ((dir > 0 && err <= 0) || (dir < 0 && err >= 0)){
+        if ((sign > 0 && err <= 0) || (sign < 0 && err >= 0)){
             setMotorM(0); //nået target
             return true;
         }
@@ -215,14 +216,14 @@ bool IF_GribeArm::moveToK(int32_t target, int16_t speed){
     int32_t err = target - getPosK();
     if (err == 0) return true; //er allerde der
     
-    int8_t dir = (err > 0) ? 1 : -1; //retning om moteren kør forlæns eller baglæns
+    int8_t sign = (err > 0) ? 1 : -1; //retning om moteren kør forlæns eller baglæns
 
-    setMotorK(dir * speed); //sætter hastighed på motoren den rigtige vej
+    setMotorK(-sign * speed); //sætter hastighed på motoren den rigtige vej
 
     for (uint16_t t = 0; t < timeoutMs; t++)
     {
         err = target - getPosK();
-        if ((dir > 0 && err <= 0) || (dir < 0 && err >= 0)){
+        if ((sign > 0 && err <= 0) || (sign < 0 && err >= 0)){
             setMotorK(0); //nået target
             return true;
         }
@@ -240,18 +241,20 @@ bool IF_GribeArm::knp_klo_state(){ return !(PINE & (1 << knp_klo));}
 
 
 //******************Hoved funktioner*****************/
-bool IF_GribeArm::home_M(){
+bool IF_GribeArm::home_M(uint8_t speed){
 
     constexpr uint16_t timeoutMs = 3000;
 
     bool armHomed = false;
 
-    setMotorM(std_speed_slow); //ændre fortegn hvis køre den forkerte vej
+    setMotorM(speed); //ændre fortegn hvis køre den forkerte vej
 
     for (uint16_t t = 0; t < timeoutMs && !armHomed; t++)
     {
         
         if (!armHomed && home_limit_state()){ //hvis kontakt er trykket
+            PORTB |=  (1 << BIN1_M);
+            PORTB |=  (1 << BIN2_M);
             setMotorM(0); //nået target
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {posM = 0;}
             armHomed = true;
@@ -263,13 +266,13 @@ bool IF_GribeArm::home_M(){
     return armHomed;
 }
 
-bool IF_GribeArm::home_K(){
+bool IF_GribeArm::home_K(uint8_t speed){
 
     constexpr uint16_t timeoutMs = 3000;
 
     bool kloHomed = false;
 
-    setMotorK(255); //ændre fortegn hvis køre den forkerte vej
+    setMotorK(speed); //ændre fortegn hvis køre den forkerte vej
 
     for (uint16_t t = 0; t < timeoutMs && !kloHomed; t++)
     {
@@ -286,29 +289,19 @@ bool IF_GribeArm::home_K(){
 }
 
 void IF_GribeArm::gripContainer(){
-    moveToK(close_K, std_speed); //lukker kloen
-    
-    /*constexpr uint16_t timeoutMs = 3000;
-
-    setMotorK(std_speed); //ændre fortegn hvis køre den forkerte vej
-
-    for (uint16_t t = 0; t < timeoutMs; t++){
-        if (knp_klo_state()){ //kontakt er trykket
-            setMotorK(std_speed_slow); //nået target
-            break;
-        }
-        delay(1);
-    }*/  
+    //moveToK(close_K, 190); //lukker kloen
+    setMotorK(-190);
+    setMotorM(30);
 }
 
 //slipper affaldsbeholder
-void IF_GribeArm::releaseContainer(){home_K();}
+void IF_GribeArm::releaseContainer(uint8_t speed){home_K(speed);}
 
 //går til max position
-void IF_GribeArm::liftContainer() {home_M();}
+void IF_GribeArm::liftContainer(uint8_t speed) {home_M(speed);}
 
 //retunere til 0 position
-void IF_GribeArm::putDownContainer() {moveToM(nul_offset_M, std_speed);}
+void IF_GribeArm::putDownContainer() {moveToM(nul_offset_M, 50);}
 
 //Ryster affaldsbeholder
 void IF_GribeArm::shakeContainer(){

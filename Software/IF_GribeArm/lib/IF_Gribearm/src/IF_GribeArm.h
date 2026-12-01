@@ -8,13 +8,13 @@ class IF_GribeArm
 public:
     IF_GribeArm();
 
-    bool home_M();                   //kaldes i setup når bilen startes, retunere true når den er færdig
-    bool home_K();                   //kaldes i setup når bilen startes, retunere true når den er færdig
+    bool home_M(uint8_t speed);                   //kaldes i setup når bilen startes, retunere true når den er færdig
+    bool home_K(uint8_t speed);                   //kaldes i setup når bilen startes, retunere true når den er færdig
     void gripContainer();       
-    void liftContainer();
+    void liftContainer(uint8_t speed);
     void shakeContainer();         //ruster containeren 5 gange
     void putDownContainer();
-    void releaseContainer();
+    void releaseContainer(uint8_t speed);
 
 //private: 
     void setMotorM(int16_t speed); // -255..255, arm
